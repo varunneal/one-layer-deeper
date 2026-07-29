@@ -119,20 +119,40 @@ baseline alone would have overstated the effect.
 
 ## Reproduction
 
-```bash
-# harder task, abacus
-uv run python experiments/simple/mult_2x_modN_abacus.py \
-  --embedding abacus --batch-size 16 --steps 60000 \
-  --num-layers 12 --hidden-dim 64 --num-heads 4 --no-linear-bias \
-  --attention-mode bidirectional --attend-to-bos --attention-window full \
-  --modulus-bits 14,15,16,17 --modulus-count 128 --pool-seed 45 \
-  --learning-rate 0.002 --eval-x-per-modulus 256 --seed 1337 \
-  --tag abacus_hard_abacus
+The script's defaults are now this winning configuration, so the harder-task
+abacus arm needs no flags. A bare run reproduces run 490 exactly — identical
+step-1 loss `2.80327463`.
 
-# matched control: same head, learned embeddings + RoPE
+```bash
+# harder task, abacus (the winning arm)
 uv run python experiments/simple/mult_2x_modN_abacus.py \
-  --embedding learned --output-head learned  ...same flags...
+  --seed 1337 --tag abacus_hard_abacus
+
+# matched control: learned embeddings + RoPE with the same untied head
+uv run python experiments/simple/mult_2x_modN_abacus.py \
+  --embedding learned --output-head learned \
+  --seed 1337 --tag abacus_hard_learneduntied
+
+# original mult_2x_modN.py task, where the two arms tie
+uv run python experiments/simple/mult_2x_modN_abacus.py \
+  --modulus-bits 10,11,12,13 --modulus-count 0 --eval-x-per-modulus 0 \
+  --seed 1337 --tag abacus_h2h_abacus
 ```
+
+Defaults that changed from `mult_2x_modN.py`, and why:
+
+| Option | Default | Reason |
+|---|---|---|
+| `--embedding` | `abacus` | the arm under test; wins on the harder task |
+| `--output-head` | `auto` -> untied for one-hot arms | a tied head would force the read-out through the one-hot rows |
+| `--linear-bias` | disabled | 930,400 vs 1,281,248 samples in `mult_2x_modN.notes.md` |
+| `--modulus-bits` | `14,15,16,17` | 4-6 digit pool; the 3-4 digit pool cannot discriminate |
+| `--modulus-count` | `128` | keeps the harder pool tractable |
+| `--eval-x-per-modulus` | `256` | the harder pool is far too large to evaluate exhaustively |
+
+Batch size stays at 16. `mult_2x_modN.notes.md` found batch 4 better on samples
+for the original task, but that was not retested here and batch 16 is what every
+measurement above used.
 
 Experiment run IDs: original task 482-488, harder task 489-512.
 

@@ -22,9 +22,23 @@ Three controls share the file so every arm runs from one source snapshot:
 channel, and ``--embedding absolute`` keeps the position channel but indexes it
 by flattened sequence position instead of restarting at each number.
 
+The defaults are the configuration measured as best in
+``mult_2x_modN_abacus.notes.md``, so a bare run reproduces the winning arm:
+abacus embeddings, untied head, RoPE retained, 12 layers, hidden 64, 4 heads,
+no linear bias, full bidirectional attention, Adam at 2e-3, batch 16, over the
+4-6 digit semiprime pool where the representation actually pays off. Two
+defaults differ from ``mult_2x_modN.py`` on purpose: ``--modulus-bits`` is
+``14,15,16,17`` with a 128-modulus cap rather than the original 3-4 digit pool,
+and evaluation is deterministic-capped because that pool is far too large to
+evaluate exhaustively. Pass ``--modulus-bits 10,11,12,13 --modulus-count 0
+--eval-x-per-modulus 0`` to run the original task, where abacus and the learned
+baseline tie.
+
 Example:
+    uv run python experiments/simple/mult_2x_modN_abacus.py --tag abacus_repro
+
     uv run python experiments/simple/mult_2x_modN_abacus.py \
-        --embedding abacus --batch-size 16 --modulus-bits 10,11,12,13
+        --embedding learned --output-head learned --tag matched_control
 """
 
 from __future__ import annotations
@@ -75,7 +89,7 @@ class ModelConfig:
     num_layers: int = 12
     hidden_dim: int = 64
     num_heads: int = 4
-    linear_bias: bool = True
+    linear_bias: bool = False
     attention_mode: str = "bidirectional"
     attend_to_bos: bool = True
     attention_window: int | None = None
@@ -899,13 +913,17 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--modulus-bits",
         type=parse_modulus_bits,
-        default=(10, 11, 12, 13),
-        help="comma-separated semiprime bit widths (default: 10,11,12,13)",
+        default=(14, 15, 16, 17),
+        help=(
+            "comma-separated semiprime bit widths (default: 14,15,16,17, the "
+            "4-6 digit pool where the abacus representation wins; the original "
+            "mult_2x_modN.py task is 10,11,12,13)"
+        ),
     )
     parser.add_argument(
         "--modulus-count",
         type=int,
-        default=0,
+        default=128,
         help="pool size cap; 0 uses every semiprime at the requested bit widths",
     )
     parser.add_argument(
@@ -917,8 +935,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--eval-x-per-modulus",
         type=int,
-        default=0,
-        help="0 for exhaustive evaluation, or at least 4 deterministic x values",
+        default=256,
+        help=(
+            "0 for exhaustive evaluation, or at least 4 deterministic x values; "
+            "the default pool is far too large to evaluate exhaustively"
+        ),
     )
     parser.add_argument("--eval-batch-size", type=int, default=2048)
     parser.add_argument("--learning-rate", type=float, default=2e-3)
@@ -968,8 +989,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--linear-bias",
         action=argparse.BooleanOptionalAction,
-        default=True,
-        help="use learnable biases in all linear layers (default: enabled)",
+        default=False,
+        help="use learnable biases in all linear layers (default: disabled)",
     )
     parser.add_argument(
         "--attention-mode",
