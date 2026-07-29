@@ -189,7 +189,19 @@ parameters) reaches only 0.8380. Depth buys more than parameters do.
 
 ## Reproduction
 
-Confirmed `x^2` winner:
+The confirmed winner is now the script's default configuration, so a bare run
+reproduces it:
+
+```bash
+uv run python experiments/simple/x_squared_modN.py --device cuda
+```
+
+Note that this makes the defaults diverge from `mult_2x_modN.py`, which keeps
+the smaller, shallower shape its own task prefers, and that `--steps` here is
+the normal termination path rather than a safety ceiling, because the
+three-zero-loss rule never fires on squaring.
+
+The same run stated explicitly:
 
 ```bash
 uv run python experiments/simple/x_squared_modN.py \

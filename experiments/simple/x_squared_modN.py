@@ -10,9 +10,19 @@ This is the squaring counterpart of ``mult_2x_modN.py``. Only the target
 function changes, so hyperparameter comparisons between the two scripts are
 otherwise apples to apples.
 
+The defaults are the configuration confirmed in ``x_squared_modN.notes.md``:
+batch size 64, 32 layers, hidden dimension 128, no linear biases, and the
+``9,10`` modulus pool at a 600,000-sample budget. Running this script with no
+arguments reproduces that measurement (median 89.0% exhaustive exact accuracy
+over three seeds). Note that the defaults differ from ``mult_2x_modN.py``,
+whose task prefers a far smaller and shallower model.
+
+Unlike the doubling task, the harness stopping rule -- three consecutive steps
+of exactly ``0.0`` loss -- never fires here, so ``--steps`` is the normal
+termination path rather than a safety ceiling.
+
 Example:
-    uv run python experiments/simple/x_squared_modN.py \
-        --batch-size 16 --modulus-count 0 --modulus-bits 10,11,12,13
+    uv run python experiments/simple/x_squared_modN.py --device cuda
 """
 
 from __future__ import annotations
@@ -59,10 +69,10 @@ INT64_RANDOM_RANGE = torch.iinfo(torch.int64).max
 class ModelConfig:
     vocab_size: int
     max_seq_len: int
-    num_layers: int = 12
-    hidden_dim: int = 64
+    num_layers: int = 32
+    hidden_dim: int = 128
     num_heads: int = 4
-    linear_bias: bool = True
+    linear_bias: bool = False
     attention_mode: str = "bidirectional"
     attend_to_bos: bool = True
     attention_window: int | None = None
@@ -732,19 +742,22 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Train a tiny Transformer to predict decimal (x*x) mod N."
     )
-    parser.add_argument("--batch-size", type=int, default=16)
+    parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument(
         "--steps",
         type=int,
-        default=1_000_000,
-        help="safety ceiling; normal termination is three exact zero-loss steps",
+        default=9_375,
+        help=(
+            "step ceiling; the three-zero-loss rule does not fire on this task, "
+            "so this is the normal termination path (9,375 x 64 = 600k samples)"
+        ),
     )
     parser.add_argument("--log-every", type=int, default=100)
     parser.add_argument(
         "--modulus-bits",
         type=parse_modulus_bits,
-        default=(10, 11, 12, 13),
-        help="comma-separated semiprime bit widths (default: 10,11,12,13)",
+        default=(9, 10),
+        help="comma-separated semiprime bit widths (default: 9,10)",
     )
     parser.add_argument(
         "--modulus-count",
@@ -772,14 +785,14 @@ def parse_args() -> argparse.Namespace:
         default="manual",
         help="non-functional label used to group research runs",
     )
-    parser.add_argument("--num-layers", type=int, default=12)
-    parser.add_argument("--hidden-dim", type=int, default=64)
+    parser.add_argument("--num-layers", type=int, default=32)
+    parser.add_argument("--hidden-dim", type=int, default=128)
     parser.add_argument("--num-heads", type=int, default=4)
     parser.add_argument(
         "--linear-bias",
         action=argparse.BooleanOptionalAction,
-        default=True,
-        help="use learnable biases in all linear layers (default: enabled)",
+        default=False,
+        help="use learnable biases in all linear layers (default: disabled)",
     )
     parser.add_argument(
         "--attention-mode",
