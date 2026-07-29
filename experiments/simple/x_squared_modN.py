@@ -10,19 +10,26 @@ This is the squaring counterpart of ``mult_2x_modN.py``. Only the target
 function changes, so hyperparameter comparisons between the two scripts are
 otherwise apples to apples.
 
-The defaults are the configuration confirmed in ``x_squared_modN.notes.md``:
-batch size 64, 32 layers, hidden dimension 128, no linear biases, and the
-``9,10`` modulus pool at a 600,000-sample budget. Running this script with no
-arguments reproduces that measurement (median 89.0% exhaustive exact accuracy
-over three seeds). Note that the defaults differ from ``mult_2x_modN.py``,
-whose task prefers a far smaller and shallower model.
+The model and optimization defaults are the configuration confirmed in
+``x_squared_modN.notes.md``: batch size 64, 32 layers, hidden dimension 128,
+no linear biases, and a 600,000-sample budget. These differ from
+``mult_2x_modN.py``, whose task prefers a far smaller and shallower model.
+
+WARNING: ``--modulus-bits`` deliberately keeps the inherited ``10,11,12,13``
+default, which is NOT the setting those results were measured at. Squaring
+does not learn at that pool -- it sits at the uniform-prediction plateau
+(loss ~2.12, 0.16% exact accuracy) no matter how long it trains. Reproducing
+the confirmed 89.0% result requires passing ``--modulus-bits 9,10``
+explicitly. Running with no arguments will train a correctly shaped model on
+a problem it cannot currently solve.
 
 Unlike the doubling task, the harness stopping rule -- three consecutive steps
 of exactly ``0.0`` loss -- never fires here, so ``--steps`` is the normal
 termination path rather than a safety ceiling.
 
 Example:
-    uv run python experiments/simple/x_squared_modN.py --device cuda
+    uv run python experiments/simple/x_squared_modN.py \
+        --modulus-bits 9,10 --device cuda
 """
 
 from __future__ import annotations
@@ -756,8 +763,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--modulus-bits",
         type=parse_modulus_bits,
-        default=(9, 10),
-        help="comma-separated semiprime bit widths (default: 9,10)",
+        default=(10, 11, 12, 13),
+        help=(
+            "comma-separated semiprime bit widths (default: 10,11,12,13). "
+            "WARNING: squaring does not learn at this default pool; the "
+            "confirmed results in the notes require --modulus-bits 9,10"
+        ),
     )
     parser.add_argument(
         "--modulus-count",

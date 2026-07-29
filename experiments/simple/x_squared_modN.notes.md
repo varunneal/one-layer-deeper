@@ -189,19 +189,24 @@ parameters) reaches only 0.8380. Depth buys more than parameters do.
 
 ## Reproduction
 
-The confirmed winner is now the script's default configuration, so a bare run
-reproduces it:
+> **The script's defaults do not reproduce these results on their own.**
+>
+> The *model* defaults are the confirmed winner — batch size 64, 32 layers,
+> hidden dimension 128, no linear biases, 9,375 steps. But `--modulus-bits`
+> intentionally keeps the inherited `10,11,12,13` default, which is **not**
+> the pool any number in this document was measured at.
+>
+> Squaring does not learn at `10,11,12,13`. It stays at the
+> uniform-prediction plateau (loss ~2.12, 0.16% exact accuracy) regardless of
+> training length. **Every result here requires passing `--modulus-bits 9,10`
+> explicitly.** A bare `uv run python experiments/simple/x_squared_modN.py`
+> trains a correctly shaped model on a problem it cannot currently solve, and
+> will report near-zero accuracy. That is expected, not a regression.
 
-```bash
-uv run python experiments/simple/x_squared_modN.py --device cuda
-```
+Also note that `--steps` here is the normal termination path rather than a
+safety ceiling, because the three-zero-loss rule never fires on squaring.
 
-Note that this makes the defaults diverge from `mult_2x_modN.py`, which keeps
-the smaller, shallower shape its own task prefers, and that `--steps` here is
-the normal termination path rather than a safety ceiling, because the
-three-zero-loss rule never fires on squaring.
-
-The same run stated explicitly:
+The confirmed winner, stated explicitly:
 
 ```bash
 uv run python experiments/simple/x_squared_modN.py \
